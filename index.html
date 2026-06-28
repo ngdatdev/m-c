@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced HTTP Client</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fira+Code&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0f172a;
+            --bg-panel: rgba(30, 41, 59, 0.6);
+            --bg-input: rgba(15, 23, 42, 0.8);
+            --border-light: rgba(255, 255, 255, 0.1);
+            --border-focus: #3b82f6;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-base);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--bg-panel);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-light);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* Form Bar */
+        .request-bar {
+            display: flex;
+            gap: 12px;
+        }
+
+        .request-bar select {
+            width: 120px;
+            font-weight: 600;
+        }
+
+        .request-bar input[type="url"] {
+            flex-grow: 1;
+        }
+
+        input, select, textarea, button {
+            font-family: inherit;
+            font-size: 0.95rem;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border-light);
+            background: var(--bg-input);
+            color: var(--text-main);
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--border-focus);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        button {
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        button.btn-primary {
+            background: var(--accent);
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 12px 24px;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        button.btn-primary:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        button.btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        button.btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            font-weight: 600;
+            border: 1px solid var(--border-light);
+            padding: 12px 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        button.btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-1px);
+            border-color: #f8fafc;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid var(--border-light);
+            margin-bottom: 16px;
+            padding-bottom: 2px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 6px 6px 0 0;
+            font-weight: 500;
+            position: relative;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: transparent;
+        }
+
+        .tab-btn.active {
+            color: var(--accent);
+            background: transparent;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Key-Value Inputs */
+        .kv-pair {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .kv-pair input {
+            flex-grow: 1;
+            padding: 8px 12px;
+        }
+
+        .btn-remove {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--error);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            padding: 8px 12px;
+        }
+        
+        .btn-remove:hover {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        .btn-add {
+            font-size: 0.85rem;
+            padding: 6px 12px;
+            margin-top: 4px;
+        }
+
+        /* Body Editor */
+        .body-editor {
+            width: 100%;
+            height: 200px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+        }
+
+        /* Response Area */
+        .response-area {
+            margin-top: 16px;
+            border-top: 1px solid var(--border-light);
+            padding-top: 24px;
+        }
+
+        .response-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .response-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 0.85rem;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 6px 12px;
+            border-radius: 6px;
+            flex-wrap: wrap;
+        }
+
+        .meta-item {
+            display: flex;
+            gap: 6px;
+        }
+
+        .meta-label {
+            color: var(--text-muted);
+        }
+
+        .meta-value.status-success { color: var(--success); }
+        .meta-value.status-error { color: var(--error); }
+        .meta-value.status-warning { color: var(--warning); }
+
+        .response-body {
+            background: #000;
+            border-radius: 8px;
+            padding: 16px;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid var(--border-light);
+        }
+
+        .response-body pre {
+            margin: 0;
+        }
+
+        .response-body code {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            color: #e2e8f0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .loader {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .btn-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>REST & Form Client</h1>
+        <p>Test APIs via AJAX or submit actual HTML forms to redirect your browser.</p>
+    </header>
+
+    <form id="api-form">
+        <div class="request-bar">
+            <select id="method">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+                <option value="HEAD">HEAD</option>
+                <option value="OPTIONS">OPTIONS</option>
+            </select>
+            <input type="url" id="url" placeholder="https://api.example.com/v1/users" required>
+            
+            <!-- AJAX Button -->
+            <button type="submit" class="btn-primary" id="send-btn" title="Call API in background and show response here">
+                <span class="btn-content">
+                    <span id="btn-text">Call API</span>
+                    <div class="loader" id="loader"></div>
+                </span>
+            </button>
+            
+            <!-- Browser Submit Button -->
+            <button type="button" class="btn-secondary" id="browser-submit-btn" title="Submit as a real HTML form and jump to the page">
+                Browser Submit
+            </button>
+        </div>
+
+        <div class="request-details">
+            <div class="tabs">
+                <button type="button" class="tab-btn active" data-group="req" data-target="req-params">Query Params</button>
+                <button type="button" class="tab-btn" data-group="req" data-target="req-headers">Headers</button>
+                <button type="button" class="tab-btn" data-group="req" data-target="req-form">Form Data</button>
+                <button type="button" class="tab-btn" data-group="req" data-target="req-body">Raw Body</button>
+            </div>
+
+            <!-- Params -->
+            <div class="tab-content active" id="req-params" data-group="req">
+                <div id="params-container"></div>
+                <button type="button" class="btn-add" onclick="addKvPair('params-container')">+ Add Parameter</button>
+            </div>
+
+            <!-- Headers -->
+            <div class="tab-content" id="req-headers" data-group="req">
+                <div id="headers-container">
+                    <div class="kv-pair">
+                        <input type="text" class="kv-key" value="Content-Type" placeholder="Key">
+                        <input type="text" class="kv-val" value="application/json" placeholder="Value">
+                        <button type="button" class="btn-remove" onclick="this.parentElement.remove()">✕</button>
+                    </div>
+                    <div class="kv-pair">
+                        <input type="text" class="kv-key" value="Accept" placeholder="Key">
+                        <input type="text" class="kv-val" value="*/*" placeholder="Value">
+                        <button type="button" class="btn-remove" onclick="this.parentElement.remove()">✕</button>
+                    </div>
+                    <div class="kv-pair">
+                        <input type="text" class="kv-key" value="Authorization" placeholder="Key">
+                        <input type="text" class="kv-val" value="Bearer " placeholder="Value">
+                        <button type="button" class="btn-remove" onclick="this.parentElement.remove()">✕</button>
+                    </div>
+                </div>
+                <button type="button" class="btn-add" onclick="addKvPair('headers-container')">+ Add Header</button>
+            </div>
+
+            <!-- Form Data -->
+            <div class="tab-content" id="req-form" data-group="req">
+                <div style="margin-bottom: 16px; font-size: 0.85rem; color: var(--text-muted);">
+                    Use this tab to define form fields. When you click <strong>"Browser Submit"</strong>, these fields will be submitted natively, causing your browser to navigate to the target URL.
+                </div>
+                <div id="form-data-container"></div>
+                <button type="button" class="btn-add" onclick="addKvPair('form-data-container')">+ Add Form Field</button>
+            </div>
+
+            <!-- Raw Body -->
+            <div class="tab-content" id="req-body" data-group="req">
+                <textarea id="body-content" class="body-editor" placeholder="Enter raw request body (JSON, XML, etc.) here. Used by 'Send (AJAX)'."></textarea>
+            </div>
+        </div>
+    </form>
+
+    <div class="response-area" id="response-section" style="display: none;">
+        <div class="response-header">
+            <h2>Response (AJAX)</h2>
+            <div class="response-meta">
+                <div class="meta-item">
+                    <span class="meta-label">Status:</span>
+                    <span class="meta-value" id="res-status">-</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Time:</span>
+                    <span class="meta-value" id="res-time">-</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Size:</span>
+                    <span class="meta-value" id="res-size">-</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button type="button" class="tab-btn active" data-group="res" data-target="res-body">Body</button>
+            <button type="button" class="tab-btn" data-group="res" data-target="res-headers">Headers</button>
+        </div>
+
+        <div class="tab-content active" id="res-body" data-group="res">
+            <div class="response-body">
+                <pre><code id="res-body-content">Hit 'Send' to get a response.</code></pre>
+            </div>
+        </div>
+
+        <div class="tab-content" id="res-headers" data-group="res">
+            <div class="response-body">
+                <pre><code id="res-headers-content"></code></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<template id="kv-template">
+    <div class="kv-pair">
+        <input type="text" class="kv-key" placeholder="Key">
+        <input type="text" class="kv-val" placeholder="Value">
+        <button type="button" class="btn-remove" onclick="this.parentElement.remove()">✕</button>
+    </div>
+</template>
+
+<script>
+    // Tab Switching Logic
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const group = btn.dataset.group;
+            const targetId = btn.dataset.target;
+            
+            document.querySelectorAll(`.tab-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+            document.querySelectorAll(`.tab-content[data-group="${group}"]`).forEach(c => c.classList.remove('active'));
+            
+            btn.classList.add('active');
+            document.getElementById(targetId).classList.add('active');
+        });
+    });
+
+    // Key-Value Pair Logic
+    function addKvPair(containerId) {
+        const template = document.getElementById('kv-template');
+        const clone = template.content.cloneNode(true);
+        document.getElementById(containerId).appendChild(clone);
+    }
+
+    // Add empty inputs on load
+    addKvPair('params-container');
+    addKvPair('form-data-container');
+
+    // ==========================================
+    // 1. AJAX FETCH LOGIC (Send Button)
+    // ==========================================
+    document.getElementById('api-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const method = document.getElementById('method').value;
+        let url = document.getElementById('url').value;
+        
+        // Parse Query Params
+        const params = [];
+        document.getElementById('params-container').querySelectorAll('.kv-pair').forEach(pair => {
+            const key = pair.querySelector('.kv-key').value.trim();
+            const val = pair.querySelector('.kv-val').value.trim();
+            if (key) params.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+        });
+
+        if (params.length > 0) {
+            url += (url.includes('?') ? '&' : '?') + params.join('&');
+        }
+
+        // Parse Headers
+        const headers = {};
+        document.getElementById('headers-container').querySelectorAll('.kv-pair').forEach(pair => {
+            const key = pair.querySelector('.kv-key').value.trim();
+            const val = pair.querySelector('.kv-val').value.trim();
+            if (key) headers[key] = val;
+        });
+
+        // Determine Body (If Form Data has items, use that as urlencoded, else use Raw Body)
+        let bodyContent = document.getElementById('body-content').value.trim();
+        
+        const formParams = [];
+        document.getElementById('form-data-container').querySelectorAll('.kv-pair').forEach(pair => {
+            const key = pair.querySelector('.kv-key').value.trim();
+            const val = pair.querySelector('.kv-val').value.trim();
+            if (key) formParams.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+        });
+
+        if (formParams.length > 0 && !bodyContent) {
+            bodyContent = formParams.join('&');
+            headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        }
+
+        // Client-side JSON validation to prevent server crashes
+        const contentType = headers['Content-Type'] || '';
+        if (contentType.toLowerCase().includes('application/json') && bodyContent) {
+            try {
+                JSON.parse(bodyContent);
+            } catch (err) {
+                alert(`Lỗi JSON (Client-side): Dữ liệu trong Body không phải là định dạng JSON hợp lệ.\nChi tiết: ${err.message}\n\nVui lòng kiểm tra lại tab "Raw Body" hoặc đổi Content-Type sang x-www-form-urlencoded nếu bạn muốn gửi dạng form.`);
+                return; // Stop the request
+            }
+        }
+
+        const options = {
+            method,
+            headers,
+        };
+
+        if (['POST', 'PUT', 'PATCH'].includes(method) && bodyContent) {
+            options.body = bodyContent;
+        }
+
+        // UI State
+        const btnText = document.getElementById('btn-text');
+        const loader = document.getElementById('loader');
+        const resSection = document.getElementById('response-section');
+        
+        btnText.style.display = 'none';
+        loader.style.display = 'block';
+        resSection.style.display = 'block';
+        
+        document.getElementById('res-body-content').textContent = 'Loading...';
+        document.getElementById('res-headers-content').textContent = '';
+        
+        const startTime = performance.now();
+
+        try {
+            const response = await fetch(url, options);
+            const endTime = performance.now();
+            const duration = Math.round(endTime - startTime);
+
+            // Set Status
+            const statusEl = document.getElementById('res-status');
+            statusEl.textContent = `${response.status} ${response.statusText}`;
+            statusEl.className = 'meta-value';
+            if (response.ok) statusEl.classList.add('status-success');
+            else if (response.status >= 400 && response.status < 500) statusEl.classList.add('status-warning');
+            else statusEl.classList.add('status-error');
+
+            document.getElementById('res-time').textContent = `${duration} ms`;
+
+            // Parse Headers
+            let resHeadersStr = '';
+            response.headers.forEach((val, key) => {
+                resHeadersStr += `${key}: ${val}\n`;
+            });
+            document.getElementById('res-headers-content').textContent = resHeadersStr || 'No headers returned.';
+
+            // Parse Body
+            const contentType = response.headers.get('content-type') || '';
+            const textData = await response.text();
+            
+            const size = new Blob([textData]).size;
+            document.getElementById('res-size').textContent = size > 1024 ? `${(size/1024).toFixed(2)} KB` : `${size} B`;
+
+            let formattedData = textData;
+            if (contentType.includes('application/json') && textData) {
+                try {
+                    formattedData = JSON.stringify(JSON.parse(textData), null, 2);
+                } catch (e) {}
+            }
+
+            document.getElementById('res-body-content').textContent = formattedData || 'No response body.';
+            
+        } catch (error) {
+            document.getElementById('res-status').textContent = 'Error';
+            document.getElementById('res-status').className = 'meta-value status-error';
+            document.getElementById('res-time').textContent = '-';
+            document.getElementById('res-size').textContent = '-';
+            document.getElementById('res-body-content').textContent = `Request failed:\n${error.message}\n\nNote: CORS restrictions might block this request.`;
+            document.getElementById('res-headers-content').textContent = '';
+        } finally {
+            btnText.style.display = 'block';
+            loader.style.display = 'none';
+        }
+    });
+
+    // ==========================================
+    // 2. BROWSER FORM SUBMIT LOGIC (Redirect)
+    // ==========================================
+    document.getElementById('browser-submit-btn').addEventListener('click', () => {
+        const method = document.getElementById('method').value;
+        let url = document.getElementById('url').value;
+        
+        if (!url) {
+            alert('Please enter a URL first.');
+            return;
+        }
+
+        // Apply Query Params to URL for GET requests
+        if (method === 'GET') {
+            const params = [];
+            document.getElementById('params-container').querySelectorAll('.kv-pair').forEach(pair => {
+                const key = pair.querySelector('.kv-key').value.trim();
+                const val = pair.querySelector('.kv-val').value.trim();
+                if (key) params.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+            });
+            if (params.length > 0) {
+                url += (url.includes('?') ? '&' : '?') + params.join('&');
+            }
+        }
+
+        // Create virtual form
+        const form = document.createElement('form');
+        form.action = url;
+        
+        // HTML Forms only natively support GET and POST
+        if (method !== 'GET' && method !== 'POST') {
+             form.method = 'POST'; // Fallback
+             // Inject hidden _method field (Common workaround for frameworks like Laravel, Spring)
+             const hiddenMethod = document.createElement('input');
+             hiddenMethod.type = 'hidden';
+             hiddenMethod.name = '_method';
+             hiddenMethod.value = method;
+             form.appendChild(hiddenMethod);
+        } else {
+             form.method = method;
+        }
+        
+        // Add Form Data inputs
+        if (method !== 'GET') {
+            document.getElementById('form-data-container').querySelectorAll('.kv-pair').forEach(pair => {
+                const key = pair.querySelector('.kv-key').value.trim();
+                const val = pair.querySelector('.kv-val').value.trim();
+                if (key) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = key;
+                    input.value = val;
+                    form.appendChild(input);
+                }
+            });
+        }
+        
+        // Append to body and submit to trigger navigation
+        document.body.appendChild(form);
+        form.submit();
+    });
+</script>
+
+</body>
+</html>
